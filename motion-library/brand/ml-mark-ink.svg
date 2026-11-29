@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="-1.4 -42.4 260.7 260.7">
+<defs><pattern id="s" width="8" height="6" patternUnits="userSpaceOnUse"><rect width="8" height="2.6" fill="#111110"/></pattern>
+<clipPath id="c"><path transform="translate(26 -18)" d="M74.6 88.2 C73.8 123.4 80.3 130.2 121.7 137.4 C79.8 135.9 71.9 140.7 65.8 171.8 C66.3 140.1 61.3 133.9 30.2 127.8 C61.9 128.3 68.1 122.8 74.6 88.2Z"/></clipPath></defs>
+<rect x="0" y="-40" width="260" height="260" fill="url(#s)" clip-path="url(#c)"/>
+<path fill="#111110" d="M149.9 22.2 C134.8 76.3 142.0 89.3 201.2 115.4 C139.1 97.3 125.6 101.6 104.8 146.3 C117.6 98.7 112.9 87.8 71.5 68.2 C115.8 79.8 126.8 73.4 149.9 22.2Z"/>
+</svg>

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Run analyze_sound.py using the first Python that has numpy (venv -> system -> Blender -> uv).
+SCRIPT_DIR="$(dirname "$0")"
+for py in \
+  "$HOME/.venvs/motion-library/bin/python" \
+  "$(command -v python3 2>/dev/null)" \
+  /Applications/Blender.app/Contents/Resources/*/python/bin/python3.*; do
+  if [ -x "$py" ] && "$py" -c "import numpy" 2>/dev/null; then
+    exec "$py" "$SCRIPT_DIR/analyze_sound.py" "$@"
+  fi
+done
+if command -v uv >/dev/null 2>&1; then
+  exec uv run --quiet --with numpy python3 "$SCRIPT_DIR/analyze_sound.py" "$@"
+fi
+echo "error: no Python with numpy found (install numpy or uv)" >&2
+exit 1
