@@ -13,6 +13,12 @@ description: >
 
 The goal is not to copy reference videos. Learn why great motion works, then invent original moves that still clear that bar.
 
+## First-Time Onboarding & Tool Check
+
+When a user is new to `motion-library` (or starting in a new environment / project), run `scripts/onboard.sh` first:
+- It explains the 4 workflows (Grow Library → Study → Ripomatic → Original Film).
+- It checks required & recommended tools (`ffmpeg`, `ffprobe`, `yt-dlp`, `python3`, `numpy`, `Blender`, `Google Chrome`, `node`, `uv`, `gemini-api`) and prints exact install commands for anything missing before any work fails mid-run.
+
 Load these files when you need them (paths are relative to this skill folder):
 
 - `references/principles.md` — ten evidence-backed principles and the remix operators
@@ -23,8 +29,10 @@ Load these files when you need them (paths are relative to this skill folder):
 - `references/breakdown-template.md` — the breakdown file format
 - `references/reference-to-film.md` — the end-to-end way a film is built from references (X "2.7"): pick refs per beat, ripomatic, frame-by-frame study, assets first, Blender staging, transitions, pacing, delivery, owner rules
 - `references/sound-from-references.md` — pick each sound effect from what the references play on the same event; place cues in scene time; mix numbers
+- `scripts/onboard.sh` — first-time onboarding guide + checks required/recommended tools (`ffmpeg`, `yt-dlp`, `Blender`, `Chrome`, `numpy`, `gemini-api`) and suggests installs if missing
 - `scripts/fetch.sh`, `scripts/extract.sh`, `scripts/analyze_sound.py` — download (incl. `--audio-only` fast-path), frame (macOS-safe even without `drawtext`), and measure tempo, onsets, spectral bands, quiet pockets, and classified SFX hits
 - `scripts/ingest.sh` — one-command pipeline (`fetch.sh` → `extract.sh` → `analyze_sound` → raw MP4 cleanup)
+- `scripts/make_ripomatic.py` — frame-accurate ripomatic stitcher from `shots.txt` (validates bounds, resets PTS, normalizes to 1080p30, checks motion variance so clips never freeze, optionally muxes BG audio + builds 6×4 sheet)
 - `scripts/rebuild_index.py` — rebuild `CATALOG.md` + `techniques.tsv` from `breakdowns/*.md`, and query techniques by `--query`, `--use`, or `--category`
 - `scripts/scan_sfx_refs.py` — find the sound hits in reference windows, tag their kind, save the frame at each hit (pair sound with event)
 - `scripts/beat_grid.py` — tempo + first beat of a music window, so scenes can be authored in whole beats

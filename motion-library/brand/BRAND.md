@@ -1,6 +1,7 @@
 # Motion Library brand
 
-The identity for the motion-library skill. It was chosen by the owner on 2026-11-28, after several rejected rounds, and built with the unslop method. The working canvas is https://claude.ai/artifact/4gu7xuAKmYsJcrdBQVqFiT (Identity page).
+- **Site:** [motionlib.lol](https://motionlib.lol)
+- **Identity:** Chosen by the owner on 2026-11-28 (and expanded with black/white/orange variants on 2026-11-30), built with the unslop method.
 
 ## Direction
 
@@ -20,7 +21,10 @@ Twin stars: a large solid four-point star, with a smaller striped star tucked be
 | `ml-mark-black.svg` / `.png` | White on ink |
 | `ml-mark-ink.svg` | Ink on white or paper, transparent background |
 | `ml-mark-white.svg` | White, transparent background, for photos or dark fields |
-| `ml-lockup-red.svg` / `.png`, `ml-lockup-black.svg`, `ml-lockup-paper.svg` | Mark plus wordmark |
+| `ml-mark-orange.svg` / `.png` | White on orange |
+| `ml-lockup-red.svg` / `.png`, `ml-lockup-black.svg`, `ml-lockup-paper.svg`, `ml-lockup-orange.svg` / `.png` | Mark plus wordmark |
+
+A black, white and orange set (mark and lockup on each field, SVG + PNG) lives in `~/Documents/vibecoding/motion-library-site/assets/brand/black-white-orange/`, added 2026-11-30.
 
 Rules:
 - **Wordmark.** "motion library" in lowercase, drawn as a single weight with flat-cut stroke ends. It's custom; never retype it in a font.
@@ -33,6 +37,7 @@ Rules:
 | Name | Hex | Role |
 |---|---|---|
 | Signal red | #D2402A | Brand field and the single accent. White text on it passes contrast (4.6:1) |
+| Orange | #F26B1D | Alternate brand field, approved 2026-11-30. White mark on it. Use instead of red, never alongside it on one screen |
 | Ink | #111110 | Text, dark field |
 | White | #FFFFFF | Mark on red or ink, cards |
 | Paper | #F4F2EE | Page background |

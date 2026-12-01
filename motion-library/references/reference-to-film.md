@@ -9,7 +9,7 @@ This is how the X "2.7" spec ad was made from the reference library, end to end,
    - `technique-families.md` lists about 82 videos by technique, with timestamps.
    - The local `videos/` folder holds the downloaded ones.
    - Fetch any missing ones with `scripts/fetch.sh` (zsh needs `${=pair}` to split "slug url" pairs).
-3. **Make a ripomatic before building anything.** Cut the chosen reference windows together in story order with a scene sheet (`ripomatic/shots.txt` → one stitched MP4 + a contact sheet). The owner reacts to the ripomatic, not to a description.
+3. **Make a ripomatic before building anything.** Cut the chosen reference windows together in story order using `scripts/make_ripomatic.py` (`python3 scripts/make_ripomatic.py -L ~/brain/motion-library ripomatic/shots.txt ripomatic/ --audio assets/audio/bg_track.wav`). It validates shot bounds, normalizes every clip to 1080p 30fps with `setpts=PTS-STARTPTS` (preventing frozen keyframes), verifies motion variance, and outputs `ripomatic.mp4` + `ripomatic_sheet.jpg`. The owner reacts to the ripomatic, not to a description.
 4. **When the owner hands you a recording of the real product** (a screen recording of the real UI), it overrides your rebuild. Study it frame by frame and match its behaviour:
    - the X photo carousel is a horizontal strip with the next photo peeking, ‹ › buttons and position dashes;
    - the Chat dock floats bottom-right with a Grok button above it.

@@ -1,8 +1,22 @@
-# Motion library skill
+<p align="center">
+  <img src="motion-library/brand/readme-banner.png" alt="Motion Library — Study great motion. Invent original moves." width="100%" />
+</p>
 
-An agent skill for Claude Code and OpenAI Codex. It teaches an agent to study why great motion design works, then invent original moves for a brief, instead of copying the references.
+# Motion Library Skill (`v3.0.0`)
 
-The skill itself is the `motion-library/` folder. That folder is a normal Agent Skill: a `SKILL.md` with `name` and `description`, plus `references/` and `scripts/`.
+**Site:** [motionlib.lol](https://motionlib.lol) · **Brand Spec:** [`motion-library/brand/BRAND.md`](motion-library/brand/BRAND.md)
+
+An agent skill for Claude Code, OpenAI Codex, and Antigravity. It teaches an agent to study why great motion design works — frame math, pacing, transitions, and acoustic SFX timing — and invent original moves instead of copying references.
+
+---
+
+## First-Time Onboarding & Tool Check
+
+Run `onboard.sh` first in any new environment. It explains the 4 workflows, inspects your library, checks every required/recommended tool (`ffmpeg`, `ffprobe`, `yt-dlp`, `python3`, `numpy`, `node`, `Blender`, `Google Chrome`, `uv`, `gemini-api`), and prints exact install commands for anything missing:
+
+```bash
+bash motion-library/scripts/onboard.sh --library ./my-library
+```
 
 ## Install
 
@@ -11,109 +25,58 @@ git clone https://github.com/ronkenx9/motion-library-skill.git
 cd motion-library-skill
 ```
 
-Then put the `motion-library` folder on the skill path your tool reads. A symlink is enough; both tools follow it. The commands below assume you are in the cloned repo.
-
-### Claude Code
-
-For every project on this machine:
+Link `motion-library` into your agent's skill path:
 
 ```bash
-mkdir -p ~/.claude/skills
-ln -s "$PWD/motion-library" ~/.claude/skills/motion-library
+# Claude Code (global)
+mkdir -p ~/.claude/skills && ln -s "$PWD/motion-library" ~/.claude/skills/motion-library
+
+# Codex / Antigravity (global)
+mkdir -p ~/.agents/skills && ln -s "$PWD/motion-library" ~/.agents/skills/motion-library
 ```
 
-Or copy the folder instead of linking it:
+---
+
+## Core Workflows (`v3.0.0`)
+
+### 1. One-Command Reference Ingestion (`ingest.sh`)
+Fetch (480p max, capped at 150s), extract 24-frame contact sheets + scene cuts + EBU R128 loudness (macOS-safe even when Homebrew `ffmpeg` lacks `drawtext`), run acoustic SFX analysis, and clean up the raw MP4 automatically:
 
 ```bash
-cp -R motion-library ~/.claude/skills/motion-library
+bash motion-library/scripts/ingest.sh --library ./my-library my-slug 'https://x.com/.../status/...'
 ```
 
-For one repository only, use the same folder at `.claude/skills/motion-library`.
+### 2. Acoustic & SFX Breakdown (`analyze_sound`)
+Auto-discovers `numpy` (venv → system Python → Blender Python → `uv`), uses `librosa` when present or falls back to pure-`numpy` STFT, and outputs `frames/<slug>/sound.json` with:
+- Tempo (BPM), onset density, and cut-to-onset sync vs. chance
+- Dynamic range (dB) and 3-band spectral balance (`bass` / `mid` / `high`)
+- Quiet/silence pockets (`>= 0.35s`) and top 8 classified SFX hits (`bass-impact`, `crisp-click/tick`, `whoosh/swell`, `bright-chime/ping`, `mid-hit/pop`)
 
-Start a new Claude Code session and try `/motion-library`.
-
-### Codex
-
-Current OpenAI docs load user skills from `~/.agents/skills`, and repository skills from `.agents/skills` (Codex walks from the working directory up to the repo root). Symlinks work.
+### 3. Frame-Accurate Ripomatics (`make_ripomatic.py`)
+Cut and stitch reference windows in beat order **before** building anything. Validates source durations, seeks cleanly, normalizes every segment to `1920×1080 @ 30fps` with `setpts=PTS-STARTPTS` (eliminating frozen keyframes), verifies motion variance per cut, muxes optional background audio, and generates a `6×4` contact sheet:
 
 ```bash
-mkdir -p ~/.agents/skills
-ln -s "$PWD/motion-library" ~/.agents/skills/motion-library
+python3 motion-library/scripts/make_ripomatic.py --library ./my-library ripomatic/shots.txt ripomatic/ --audio bg.wav
 ```
 
-For one repository only, use `.agents/skills/motion-library`.
-
-Some older Codex builds still read `$CODEX_HOME/skills` or `~/.codex/skills`. If the skill does not show up under `/skills`, also link it there:
-
+### 4. Rebuild & Query the Technique Index (`rebuild_index.py`)
 ```bash
-mkdir -p "${CODEX_HOME:-$HOME/.codex}/skills"
-ln -s "$PWD/motion-library" "${CODEX_HOME:-$HOME/.codex}/skills/motion-library"
+python3 motion-library/scripts/rebuild_index.py --library ./my-library
+python3 motion-library/scripts/rebuild_index.py --library ./my-library --category sound
+python3 motion-library/scripts/rebuild_index.py --library ./my-library --use hook --query orbit
 ```
 
-Restart Codex if it does not pick the skill up. You can mention it with `$motion-library`.
+---
 
-If your agent does not load skills automatically, point it at `AGENTS.md` in this repo, or tell it to read `motion-library/SKILL.md` first.
+## What Is Inside
 
-## Requirements
+- `motion-library/SKILL.md` — full agent instructions (Grow → Possibilities → Brief → Reference-to-Film)
+- `motion-library/brand/` — official twin-stars marks & lockups (Signal Red `#D2402A`, Orange `#F26B1D`, Ink `#111110`, Paper `#F4F2EE`, White `#FFFFFF`) + [`BRAND.md`](motion-library/brand/BRAND.md)
+- `motion-library/references/` — `principles.md`, `technique-families.md`, `reference-to-film.md`, `sound-from-references.md`, `premium-sound.md`, `preflight-checklist.md`, `breakdown-template.md`
+- `motion-library/scripts/` — `onboard.sh`, `ingest.sh`, `fetch.sh`, `extract.sh`, `analyze_sound`, `analyze_sound.py`, `make_ripomatic.py`, `rebuild_index.py`, `scan_sfx_refs.py`, `beat_grid.py`, `blender_xfx.py`, `gradient_wipe.py`
+- `launch-storyboard/` — companion skill for product UI sourcing & 4–6 poster-grade launch frames ([`launch-storyboard/SKILL.md`](launch-storyboard/SKILL.md))
 
-Needed by the bundled scripts:
-
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp)
-- [ffmpeg](https://ffmpeg.org/) (including ffprobe)
-- Python 3
-
-Optional, for sound analysis (`scripts/analyze_sound.py`):
-
-```bash
-pip install -r motion-library/scripts/requirements.txt
-```
-
-That install is numpy and librosa. ffmpeg still does the loudness measurement in `extract.sh`.
-
-## Usage
-
-Once the skill is installed, ask things like:
-
-- "Break down this video: https://..."
-- "Storyboard a 30s product film from this brief."
-- "Grow my motion library from these official brand links."
-
-The agent should fetch and measure the video, write a breakdown, pick technique families and remix them into something original, then run the pre-flight checklist before any storyboard or render.
-
-Your working library (downloads, frames, breakdowns, lessons) is a separate folder from this skill. Pass it with `--library` or `MOTION_LIBRARY`. The default is `./motion-library`.
-
-```bash
-./motion-library/scripts/fetch.sh --library ./my-library my-slug 'https://www.youtube.com/watch?v=...'
-./motion-library/scripts/extract.sh --library ./my-library my-slug
-python3 ./motion-library/scripts/analyze_sound.py --library ./my-library my-slug
-```
-
-After frames and the contact sheet exist, delete the raw video and keep the source URL in the breakdown so it can be re-fetched.
-
-## What is in the skill
-
-- `motion-library/SKILL.md` — the workflow
-- `motion-library/references/principles.md` — ten principles and remix operators
-- `motion-library/references/technique-families.md` — 45 families grouped by use, with recipes and public reference links
-- `motion-library/references/premium-sound.md` — how brand mixes measure, and how to build sound that holds up
-- `motion-library/references/preflight-checklist.md` — rules, a checklist, and a lessons-file template
-- `motion-library/references/breakdown-template.md` — the breakdown format
-- `motion-library/scripts/` — fetch, extract, and optional sound analysis
-
-## Companion skill: launch-storyboard
-
-`launch-storyboard/` is a second skill in this repo. It storyboards a product launch film the way a web designer builds a site:
-- the brief and target customer;
-- a hook (provocation, bold promise or story) and a retention arc;
-- Map, Cut, Colorize: the agent finds and downloads the product's real UI library online (brand and press kits, design-system or Storybook sites, GitHub, npm, official Figma Community files, or a live capture), logs every source and licence in `ui/UI-SOURCES.md`, and cuts it into bite-sized UI pieces;
-- 4–6 poster-grade 1920×1080 frames with a creative direction for pacing and transitions.
-
-Use it before `motion-library` section C on any product launch. Install it the same way as `motion-library`, linking `launch-storyboard` next to it:
-
-```bash
-ln -s "$PWD/launch-storyboard" ~/.claude/skills/launch-storyboard
-ln -s "$PWD/launch-storyboard" ~/.agents/skills/launch-storyboard
-```
+See [`CHANGELOG.md`](CHANGELOG.md) for full release history.
 
 ## Licence
 
