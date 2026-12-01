@@ -1,22 +1,31 @@
+<a href="https://motionlib.lol"><img src="motion-library/brand/readme-banner.png" alt="Motion Library. Your agent studied the films. Now it invents the move." width="100%"></a>
+
 <p align="center">
-  <img src="motion-library/brand/readme-banner.png" alt="Motion Library — Study great motion. Invent original moves." width="100%" />
+  <a href="https://motionlib.lol"><b>motionlib.lol</b></a>
+  &nbsp;·&nbsp; <a href="https://motionlib.lol/library.html">Library</a>
+  &nbsp;·&nbsp; <a href="https://motionlib.lol/uses.html">Ways to use it</a>
+  &nbsp;·&nbsp; <a href="https://motionlib.lol/docs.html">Docs</a>
+  &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
+  &nbsp;·&nbsp; <a href="https://x.com/kenn_ronin">@kenn_ronin</a>
 </p>
 
-# Motion Library Skill (`v3.0.0`)
+<p align="center"><code>v3.0.0</code> &nbsp; <code>MIT</code> &nbsp; <code>Claude Code</code> &nbsp; <code>Codex</code></p>
 
-**Site:** [motionlib.lol](https://motionlib.lol) · **Brand Spec:** [`motion-library/brand/BRAND.md`](motion-library/brand/BRAND.md)
+Most AI motion looks generated because the model is guessing. Motion Library gives your agent something to study instead: real brand films, broken down frame by frame, with every move named, measured and tagged by the job it does. Then it remixes those moves into something no reference made, for your brief.
 
-An agent skill for Claude Code, OpenAI Codex, and Antigravity. It teaches an agent to study why great motion design works — frame math, pacing, transitions, and acoustic SFX timing — and invent original moves instead of copying references.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/stats-dark.png">
+  <img src=".github/readme/stats-light.png" alt="69 brand films broken down, 45 technique families, 10 measured principles, 8 remix operators" width="100%">
+</picture>
 
----
+## How it works
 
-## First-Time Onboarding & Tool Check
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset=".github/readme/workflow-dark.png">
+  <img src=".github/readme/workflow-light.png" alt="Four steps: grow the library, study, ripomatic, original film" width="100%">
+</picture>
 
-Run `onboard.sh` first in any new environment. It explains the 4 workflows, inspects your library, checks every required/recommended tool (`ffmpeg`, `ffprobe`, `yt-dlp`, `python3`, `numpy`, `node`, `Blender`, `Google Chrome`, `uv`, `gemini-api`), and prints exact install commands for anything missing:
-
-```bash
-bash motion-library/scripts/onboard.sh --library ./my-library
-```
+Striped frames are the past. The solid frame is where you are. That's the whole brand, and it's how the skill thinks: study what came before, then make the one new thing.
 
 ## Install
 
@@ -25,59 +34,78 @@ git clone https://github.com/ronkenx9/motion-library-skill.git
 cd motion-library-skill
 ```
 
-Link `motion-library` into your agent's skill path:
+Link the skill into your agent:
 
 ```bash
-# Claude Code (global)
+# Claude Code
 mkdir -p ~/.claude/skills && ln -s "$PWD/motion-library" ~/.claude/skills/motion-library
 
-# Codex / Antigravity (global)
+# Codex
 mkdir -p ~/.agents/skills && ln -s "$PWD/motion-library" ~/.agents/skills/motion-library
 ```
 
----
-
-## Core Workflows (`v3.0.0`)
-
-### 1. One-Command Reference Ingestion (`ingest.sh`)
-Fetch (480p max, capped at 150s), extract 24-frame contact sheets + scene cuts + EBU R128 loudness (macOS-safe even when Homebrew `ffmpeg` lacks `drawtext`), run acoustic SFX analysis, and clean up the raw MP4 automatically:
+Then run the onboarding check once. It explains the four workflows and tells you exactly what to install if a tool is missing (`ffmpeg`, `yt-dlp`, `python3`, `numpy`, `node`, Blender, Chrome):
 
 ```bash
-bash motion-library/scripts/ingest.sh --library ./my-library my-slug 'https://x.com/.../status/...'
+bash motion-library/scripts/onboard.sh --library ./my-library
 ```
 
-### 2. Acoustic & SFX Breakdown (`analyze_sound`)
-Auto-discovers `numpy` (venv → system Python → Blender Python → `uv`), uses `librosa` when present or falls back to pure-`numpy` STFT, and outputs `frames/<slug>/sound.json` with:
-- Tempo (BPM), onset density, and cut-to-onset sync vs. chance
-- Dynamic range (dB) and 3-band spectral balance (`bass` / `mid` / `high`)
-- Quiet/silence pockets (`>= 0.35s`) and top 8 classified SFX hits (`bass-impact`, `crisp-click/tick`, `whoosh/swell`, `bright-chime/ping`, `mid-hit/pop`)
+Now give your agent a brief. *"Board a 30 second launch film for my app, hook to end card."*
 
-### 3. Frame-Accurate Ripomatics (`make_ripomatic.py`)
-Cut and stitch reference windows in beat order **before** building anything. Validates source durations, seeks cleanly, normalizes every segment to `1920×1080 @ 30fps` with `setpts=PTS-STARTPTS` (eliminating frozen keyframes), verifies motion variance per cut, muxes optional background audio, and generates a `6×4` contact sheet:
+## Made with it
 
-```bash
-python3 motion-library/scripts/make_ripomatic.py --library ./my-library ripomatic/shots.txt ripomatic/ --audio bg.wav
-```
+<a href="https://motionlib.lol/#films">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme/films-dark.png">
+    <img src=".github/readme/films-light.png" alt="Four films made with Motion Library: Logo review, The new X web, Hercules, Dusk Bot vs Grok Bot" width="100%">
+  </picture>
+</a>
 
-### 4. Rebuild & Query the Technique Index (`rebuild_index.py`)
-```bash
-python3 motion-library/scripts/rebuild_index.py --library ./my-library
-python3 motion-library/scripts/rebuild_index.py --library ./my-library --category sound
-python3 motion-library/scripts/rebuild_index.py --library ./my-library --use hook --query orbit
-```
+Watch them on [motionlib.lol](https://motionlib.lol/#films).
 
----
+## The workflows
 
-## What Is Inside
+| | Step | Command |
+|---|---|---|
+| 01 | **Grow the library.** Fetch a film, pull frames, cuts, loudness and sound hits, then clean up the video. | `bash motion-library/scripts/ingest.sh --library ./my-library <slug> '<url>'` |
+| 02 | **Study the sound.** Tempo, cut-to-beat sync against chance, dynamic range, quiet pockets and the top sound hits, by kind. | `motion-library/scripts/analyze_sound` (runs inside `ingest.sh`) |
+| 03 | **Ripomatic.** Stitch the reference moments into beat order, frame accurate, before you build anything. | `python3 motion-library/scripts/make_ripomatic.py --library ./my-library shots.txt out/` |
+| 04 | **Find a move.** Rebuild the technique index and search it by use, category or word. | `python3 motion-library/scripts/rebuild_index.py --library ./my-library --use hook --query orbit` |
 
-- `motion-library/SKILL.md` — full agent instructions (Grow → Possibilities → Brief → Reference-to-Film)
-- `motion-library/brand/` — official twin-stars marks & lockups (Signal Red `#D2402A`, Orange `#F26B1D`, Ink `#111110`, Paper `#F4F2EE`, White `#FFFFFF`) + [`BRAND.md`](motion-library/brand/BRAND.md)
-- `motion-library/references/` — `principles.md`, `technique-families.md`, `reference-to-film.md`, `sound-from-references.md`, `premium-sound.md`, `preflight-checklist.md`, `breakdown-template.md`
-- `motion-library/scripts/` — `onboard.sh`, `ingest.sh`, `fetch.sh`, `extract.sh`, `analyze_sound`, `analyze_sound.py`, `make_ripomatic.py`, `rebuild_index.py`, `scan_sfx_refs.py`, `beat_grid.py`, `blender_xfx.py`, `gradient_wipe.py`
-- `launch-storyboard/` — companion skill for product UI sourcing & 4–6 poster-grade launch frames ([`launch-storyboard/SKILL.md`](launch-storyboard/SKILL.md))
+<details>
+<summary><b>What each script does in detail</b></summary>
 
-See [`CHANGELOG.md`](CHANGELOG.md) for full release history.
+- **`ingest.sh`** runs `fetch.sh` → `extract.sh` → `analyze_sound`, then deletes the raw MP4 (`--keep-video` keeps it). Fetches cap at 480p and 150 s.
+- **`extract.sh`** makes 24-frame contact sheets, scene cuts and EBU R128 loudness. Works on Homebrew `ffmpeg` builds without `drawtext`.
+- **`analyze_sound`** finds `numpy` on its own (venv, system Python, Blender's Python or `uv`), uses `librosa` when it's there and plain `numpy` when it isn't, and writes `frames/<slug>/sound.json`.
+- **`make_ripomatic.py`** checks every source duration, resets timestamps so no clip freezes, normalises to 1920×1080 at 30 fps, checks each cut actually moves, adds optional music and builds a 6×4 contact sheet.
+- **`rebuild_index.py`** rebuilds `CATALOG.md` and `techniques.tsv` from your breakdowns and flags any missing `## Sound` or `## Techniques` section.
+- **`scan_sfx_refs.py`, `beat_grid.py`, `blender_xfx.py`, `gradient_wipe.py`** are the film-building helpers: sound hits paired with their frames, beat grids, Blender text sweeps and retimes, and gradient wipes.
+- **`build_index.py`** writes `library/films.json` and `library/stats.json`. The site reads them live from this repo, so push after you add breakdowns.
+
+</details>
+
+## What's inside
+
+| Path | What it is |
+|---|---|
+| [`motion-library/SKILL.md`](motion-library/SKILL.md) | The agent's instructions: grow, study, brief, reference to film |
+| [`motion-library/references/`](motion-library/references) | 10 principles, 45 technique families, premium sound, the preflight checklist, the breakdown template |
+| [`motion-library/scripts/`](motion-library/scripts) | Fetch, frame, measure, ripomatic, index |
+| [`motion-library/library/`](motion-library/library) | The public film index the site reads |
+| [`motion-library/brand/`](motion-library/brand) | Twin-stars marks, lockups and [`BRAND.md`](motion-library/brand/BRAND.md) |
+| [`launch-storyboard/`](launch-storyboard/SKILL.md) | Companion skill: find a product's real UI online, then board 4–6 launch frames |
+
+## Add a film
+
+Know a brand film worth studying? [Add it on the site](https://motionlib.lol/library.html#submit), or open a pull request with a breakdown that follows [`breakdown-template.md`](motion-library/references/breakdown-template.md). Official brand uploads only. The skill learns why a move works. It never copies the shot.
 
 ## Licence
 
-MIT
+MIT. Use it, fork it, ship films with it.
+
+<br>
+
+<p align="center">
+  <a href="https://motionlib.lol"><img src="motion-library/brand/ml-mark-red.png" alt="Motion Library" width="56"></a>
+</p>
