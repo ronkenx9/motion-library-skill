@@ -146,7 +146,7 @@ luma="$(ffmpeg -nostdin -v info -i "$video" \
   -f null - 2>&1 | grep -o 'YAVG=[0-9.]*' | cut -d= -f2 \
   | awk '{s+=$1;n++} END{if(n) printf "%.0f", s/n}')"
 res="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=p=0 "$video")"
-cuts="$(grep -c . "$out/scene/times.txt" 2>/dev/null || echo 0)"
+cuts="$(awk 'NF { count++ } END { print count + 0 }' "$out/scene/times.txt")"
 
 python3 - "$out/stats.json" << PY
 import json, sys

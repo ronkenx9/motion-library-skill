@@ -77,9 +77,11 @@ check_cmd "gemini-api" "gemini-api" "curl -fsSL https://raw.githubusercontent.co
 echo ""
 echo "--- Library Status ($library) ---"
 if [[ -d "$library" ]]; then
-  bd_count=$(ls -1 "$library/breakdowns/"*.md 2>/dev/null | wc -l | tr -d ' ')
-  sh_count=$(ls -1 "$library/sheets/"*.jpg 2>/dev/null | wc -l | tr -d ' ')
-  echo "  Breakdowns: $bd_count  |  Contact sheets: $sh_count"
+  shopt -s nullglob
+  breakdowns=("$library/breakdowns/"*.md)
+  sheets=("$library/sheets/"*.jpg)
+  shopt -u nullglob
+  echo "  Breakdowns: ${#breakdowns[@]}  |  Contact sheets: ${#sheets[@]}"
   if [[ -f "$library/techniques.tsv" ]]; then
     tech_count=$(( $(wc -l < "$library/techniques.tsv" | tr -d ' ') - 1 ))
     echo "  Indexed techniques: $tech_count ($library/techniques.tsv)"
