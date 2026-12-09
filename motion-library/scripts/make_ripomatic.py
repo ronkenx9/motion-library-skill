@@ -9,7 +9,7 @@ Guarantees:
 - Seeks accurately and resets PTS (setpts=PTS-STARTPTS)
 - Normalizes every clip to 1920x1080 @ 30fps yuv420p before concat (no frozen keyframes)
 - Checks that each extracted clip actually has >1 distinct frame (flags frozen clips)
-- Optionally muxes a background audio track trimmed to exact total duration
+- Optionally muxes a background audio track padded or trimmed to the video duration
 """
 from __future__ import annotations
 
@@ -114,8 +114,8 @@ def main() -> int:
                 "ffmpeg", "-nostdin", "-v", "error", "-y",
                 "-i", str(vid_only), "-i", str(args.audio),
                 "-map", "0:v:0", "-map", "1:a:0",
-                "-af", f"atrim=0:{total_dur:.3f},asetpts=PTS-STARTPTS,volume={args.audio_gain_db}dB,afade=t=out:st={max(0, total_dur-0.8):.3f}:d=0.8",
-                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-shortest",
+                "-af", f"apad,atrim=0:{total_dur:.6f},asetpts=PTS-STARTPTS,volume={args.audio_gain_db}dB,afade=t=out:st={max(0, total_dur-0.8):.3f}:d=0.8",
+                "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
                 str(final_mp4),
             ], check=True)
         else:
