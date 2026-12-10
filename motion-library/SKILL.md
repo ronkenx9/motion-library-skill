@@ -44,6 +44,28 @@ The owner's working library (videos, frames, breakdowns, lessons) is a separate 
 
 ## A. Grow the library
 
+**To save a playable local file**, use `scripts/saved_videos.py` (Python 3 and
+`ffprobe`). The saved archive is separate from the temporary `videos/` ingest
+cache and from the published reference metadata. Only add files the owner is
+authorized to keep. No URL is fetched; the source is a credit, not a dependency.
+
+```sh
+# Run from the skill folder. Reuse an existing private working library if set;
+# otherwise the archive defaults to ~/.local/share/motion-library/saved-videos/.
+python3 scripts/saved_videos.py add paper-fold "/path/to/private clip.mp4" \
+  --title "Paper fold" --tag anticipation --tag squash --source "Owner's original study"
+python3 scripts/saved_videos.py list --tag squash
+python3 scripts/saved_videos.py get paper-fold   # prints a path to open in your player
+```
+
+For another location, set `MOTION_LIBRARY` or put `--library DIR` **before**
+the subcommand. `list` without a tag browses all saved titles and credits.
+`add` copies the original bytes, accepts MP4/M4V/MOV/WebM/MKV, and never
+replaces an existing ID. To preserve a retained `videos/<slug>.mp4`, add it
+before running ingest cleanup. Back up the whole `saved-videos/` directory
+to private storage; it works unchanged when moved to another library root.
+Keep it outside git. Do not publish its media or records.
+
 1. **Pick sources.** Prefer official brand uploads (check the channel name; fan re-uploads are common) and the most-saved motion posts on X. Skip live action, talking heads, screen recordings and near-duplicates, and log each exclusion with a reason.
 2. **Fetch, frame, and measure sound in one command.** Run `scripts/ingest.sh --library <dir> <slug> <url>` (or run `fetch.sh`, `extract.sh`, and `analyze_sound` individually). `extract.sh` auto-detects `drawtext` support so it works on macOS Homebrew ffmpeg; `analyze_sound` outputs `frames/<slug>/sound.json` with tempo, cut-to-onset sync vs chance, dynamic range, 3-band spectral balance, quiet pockets, and top classified SFX hits.
 3. **Break down each video.** Follow `references/breakdown-template.md`: overall feel, a shot-by-shot table, why it works, **a full measured `## Sound` section (plus at least one `sound` row in `## Techniques`)**, and a techniques table tagged by category and by use. Only claim what you saw or measured, and say when a claim is from frames/measurements rather than from listening.

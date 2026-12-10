@@ -34,6 +34,34 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(stats["scene_cuts"], 0)
         self.assertTrue((self.library / "sheets" / "continuous.jpg").is_file())
 
+    def test_saved_video_survives_original_removal_and_archive_move(self):
+        source = self.library / "private clip.mp4"
+        self.make_video(source, "-f", "lavfi", "-i", "testsrc2=s=64x64:r=6:d=1")
+        original = source.read_bytes()
+        root = self.library / "collection"
+        cli = [sys.executable, SCRIPTS / "saved_videos.py", "--library"]
+        add = ["add", "clip", source, "--title", "Local clip", "--tag", "ease",
+               "--source", "Original fixture"]
+        self.run_command(*cli, root, *add)
+        self.assertNotEqual(subprocess.run([*cli, root, *add], capture_output=True).returncode, 0)
+        source.unlink()
+        relocated = root.rename(self.library / "relocated")
+        self.assertEqual(self.run_command(*cli, relocated, "list", "--tag", "EASE").strip(),
+                         "clip\tLocal clip\tease\tOriginal fixture")
+        saved = Path(self.run_command(*cli, relocated, "get", "clip").strip())
+        self.assertEqual(saved.read_bytes(), original)
+        self.run_command("ffmpeg", "-v", "error", "-xerror", "-i", saved, "-f", "null", "-")
+
+    def test_saved_archive_rejects_nonvideo(self):
+        source = self.library / "broken.mp4"
+        source.write_bytes(b"not a movie")
+        cli = [sys.executable, SCRIPTS / "saved_videos.py", "--library", self.library]
+        result = subprocess.run([*cli, "add", "bad", source, "--title", "Bad",
+                                 "--tag", "test", "--source", "Fixture"], capture_output=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(self.run_command(*cli, "list"), "")
+        self.assertFalse((self.library / "saved-videos" / "bad").exists())
+
     def test_extract_counts_detected_cuts(self):
         self.make_video(
             self.library / "videos" / "hard-cut.mp4",
