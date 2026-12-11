@@ -76,6 +76,7 @@ Watch them on [motionlib.lol](https://motionlib.lol/#films).
 <summary><b>What each script does in detail</b></summary>
 
 - **`ingest.sh`** runs `fetch.sh` → `extract.sh` → `analyze_sound`, then deletes the raw MP4 (`--keep-video` keeps it). Fetches cap at 480p and 150 s.
+- **[Saved videos](motion-library/SKILL.md#a-grow-the-library)** keeps playable local originals outside git. Add an authorized file with a title, technique tags and provenance, then list or retrieve it without fetching anything.
 - **`extract.sh`** makes 24-frame contact sheets, scene cuts and EBU R128 loudness. Works on Homebrew `ffmpeg` builds without `drawtext`.
 - **`analyze_sound`** finds `numpy` on its own (venv, system Python, Blender's Python or `uv`), uses `librosa` when it's there and plain `numpy` when it isn't, and writes `frames/<slug>/sound.json`.
 - **`make_ripomatic.py`** checks every source duration, resets timestamps so no clip freezes, normalises to 1920×1080 at 30 fps, checks each cut actually moves, adds optional music and builds a 6×4 contact sheet.
