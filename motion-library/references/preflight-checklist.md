@@ -26,6 +26,7 @@ These started as revision notes on product films. They travel.
 - [ ] **3D is real:** objects that move in depth are real 3D renders (lighting, motion blur), sharp at every size they appear (check the smallest size at 100%).
 - [ ] **Intro composition:** new hero objects enter inline with the type or at the centre of attention, with negative space; never as a corner speck. They grow to near full screen at an angle, not flat-on.
 - [ ] **Pacing readable:** every text line holds ≥0.8 s after it lands; every beat can be read at 1x on a first view; pushes or dollies that change scenes are ≥20 frames. If not, lengthen by whole bars.
+- [ ] **Product proof:** play the action once, muted, at the smallest intended viewing size. Before the payoff title appears, can you point to what the user did and read the changed value or state in the UI itself? If only the headline is legible, crop closer to the control and result, then replay at the same size.
 - [ ] **Safe zones:** no moving element crosses live text (check every scene's title bounding box).
 - [ ] **Sound is real:** every key action has a real sound effect on the exact frame; music is real and on its bar grid; mix about −14 LUFS integrated, ≤ −1 dBTP. No synthesized temp audio.
 - [ ] **Sound quality, not just sync.** For each hero sound, check:
