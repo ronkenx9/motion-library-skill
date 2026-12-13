@@ -25,6 +25,12 @@ This is how the X "2.7" spec ad was made from the reference library, end to end,
 - Write what you measured before building. A typical miss: the Apple laptop shot is dead front-on at eye level with the lid at 48% of the frame width, and our first versions looked down at the keyboard.
 - Compare side by side (reference | ours) at the same frames before calling a shot done.
 
+**When a feature rearranges existing material, let the eye follow one item through the change.** In [Cinetic Films’ independent Writing Tools study](https://leonxlnx.github.io/cinetic-films/Apple-Writing-Tools.mp4#t=25,32), the important words are already readable inside the paragraph. The surrounding prose peels away; those words become the list. Two attractive screenshots dissolved together would show the endpoints but lose where the result came from.
+
+Try it with a different operation: on a dispatch board, an operator sorts a queue by urgency. Hold the queue long enough to find ticket **K-27** in third place. Move that same ticket layer into first place as its neighbours make room; keep its ID readable, then hold the settled order. Use the product’s actual sort order. If the real UI jumps instantly, stage the travelling ticket as an explanatory insert, not as a purported recording of the interaction.
+
+Test the cut without narration at delivery size: can you identify the first ticket after sorting **and point to where it started**? If you can answer only the first half, delay the camera move or separate crossing rows so the ticket never disappears. Skip this move when the output is genuinely new; don’t invent an input match.
+
 ## 3. Build assets first, separately, from real sources
 
 - **Devices:** real models (iPhone 14 Pro, MacBook Pro 14 glb), recoloured in the shader:
