@@ -43,6 +43,7 @@ class InspectorRace(unittest.TestCase):
         async with async_playwright() as p:
             browser = await p.chromium.launch(executable_path=BROWSER, args=["--no-sandbox"])
             page = await browser.new_page()
+            page.on("dialog", lambda dialog: asyncio.ensure_future(dialog.accept()))
             patched = asyncio.Event()
 
             async def slow_alpha(route):
@@ -58,8 +59,10 @@ class InspectorRace(unittest.TestCase):
             await page.locator(".detail-head h2", has_text="Alpha record").wait_for()
             await page.get_by_role("button", name="Review", exact=True).click()
             await page.locator("[name=hypothesis]").fill("Saved for alpha")
-            await page.get_by_role("button", name="Save review").click()
+            async with page.expect_response(lambda r: r.request.method == "PATCH"):
+                await page.get_by_role("button", name="Save review").click()
             await asyncio.wait_for(patched.wait(), 5)
+            await page.locator("#pane .badge").wait_for()
             await page.locator(".queue-row", has_text="Beta record").click()
             await page.locator(".detail-head h2", has_text="Beta record").wait_for()
             await page.wait_for_timeout(2500)
