@@ -163,6 +163,13 @@ async function selectVideo(id) {
     if (ticket === state.ticket) $("#detail").textContent = e.message;
   }
 }
+async function refreshDetail(id) {
+  const ticket = ++state.ticket;
+  const data = await api(apiPath(id));
+  if (ticket !== state.ticket || state.selected !== id || state.dirty) return;
+  state.video = data;
+  detail();
+}
 function detail() {
   const v = state.video;
   if (!v) return;
@@ -249,7 +256,7 @@ $("#detail").onclick = (e) => {
 $("#detail").onsubmit = async (e) => {
   e.preventDefault();
   let f = e.target,
-    id = state.selected;
+    id = state.video.id;
   let data =
     f.id === "review-form"
       ? {
@@ -268,8 +275,7 @@ $("#detail").onsubmit = async (e) => {
     await api(apiPath(id), "PATCH", data);
     if (state.selected === id) {
       state.dirty = false;
-      state.video = await api(apiPath(id));
-      detail();
+      await refreshDetail(id);
     }
     await load();
     toast("Changes saved.");
@@ -311,7 +317,7 @@ $("#modal-body").onsubmit = async (e) => {
   err.textContent = "";
   try {
     if (mode === "delete") {
-      await api(apiPath(state.selected), "DELETE");
+      await api(apiPath(state.video.id), "DELETE");
       state.dirty = false;
       state.selected = null;
       state.video = null;
@@ -320,10 +326,7 @@ $("#modal-body").onsubmit = async (e) => {
     } else if (mode === "metrics") {
       await api("/api/metrics", "POST", new FormData(f));
       await load();
-      if (state.selected && !state.dirty) {
-        state.video = await api(apiPath(state.selected));
-        detail();
-      }
+      if (state.selected && !state.dirty) await refreshDetail(state.selected);
       toast("Metrics imported.");
     } else {
       if (!discard()) return;

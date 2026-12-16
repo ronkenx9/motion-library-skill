@@ -89,6 +89,8 @@ python -m workbench.app --data "$HOME/.local/share/cut-index-owner" sync instagr
 python -m unittest discover -s workbench -v
 ```
 
+`test_ui_race.py` drives the dashboard in a local Chromium and is skipped unless `pip install -r workbench/requirements-dev.txt` has been run and `chromium` or `google-chrome` is on `PATH`. It delays a detail response after a save, selects another video meanwhile, and checks that the late response cannot take over the inspector, where a save or delete would then hit the wrong record.
+
 `test_workbench.py` follows a real generated upload through the API, FFmpeg processing, six-row CSV, rank, evidence review, brief, dedupe and deletion. Other tests cover signal extraction, cohort abstention and mocked API responses. To learn by changing it:
 
 - Vary one shot transition and rerun `test_media.py`. Which missed cuts and false positives does the 5 Hz sampling grid permit?
