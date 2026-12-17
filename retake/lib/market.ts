@@ -36,6 +36,12 @@ export function deadlineEnd(deadline: string) {
   return new Date(`${deadline}T23:59:59.999Z`);
 }
 
+export function isValidDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
 export function isPastDeadline(deadline: string, now = new Date()) {
   return deadlineEnd(deadline).getTime() < now.getTime();
 }
@@ -104,7 +110,7 @@ export function createRequest(userId: number, input: NewRequestInput, now = new 
   const problem = text(input.problem, "What is wrong");
   const vision = text(input.vision, "What the redo should look like");
   if (!input.goalCents || input.goalCents < config.minGoalCents) fail(`Funding goal must be at least $${config.minGoalCents / 100}.`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.deadline)) fail("Pick a deadline date.");
+  if (!isValidDate(input.deadline)) fail("Pick a valid deadline date.");
   if (isPastDeadline(input.deadline, now) || deadlineEnd(input.deadline).getTime() - now.getTime() < 86400000) fail("Deadline must be at least a day away.");
   const refs = input.references.map((r) => r.trim()).filter(Boolean);
   if (refs.length > 8) fail("Up to 8 reference links.");
@@ -200,6 +206,7 @@ function winningBid(req: RequestRow) {
 export function submitDelivery(userId: number, requestId: number, videoUrl: string, notes: string, now = new Date()) {
   const req = getRequest(requestId);
   if (req.status !== "in_production") fail("This request is not waiting on a delivery.");
+  if (isPastDeadline(req.deadline, now)) fail("The deadline has passed; backers are being refunded.");
   const bid = winningBid(req);
   if (bid.creator_id !== userId) fail("Only the appointed creator can deliver.");
   const url = (videoUrl ?? "").trim();
@@ -223,14 +230,7 @@ function latestDelivery(requestId: number) {
 
 async function settle(req: RequestRow, deliveryId: number, rating: number | null, review: string, now: Date) {
   const bid = winningBid(req);
-  const lock = run("UPDATE requests SET status = 'settling' WHERE id = ? AND status IN ('delivered', 'disputed')", req.id);
-  if (lock.changes !== 1) fail("This delivery is already being settled.");
-  try {
-    return await settleLocked(req, bid, deliveryId, rating, review, now);
-  } catch (err) {
-    run("UPDATE requests SET status = ? WHERE id = ? AND status = 'settling'", req.status, req.id);
-    throw err;
-  }
+  return withRequestLock(req, ["delivered", "disputed"], "This delivery is already being settled.", () => settleLocked(req, bid, deliveryId, rating, review, now));
 }
 
 async function settleLocked(
@@ -254,7 +254,7 @@ async function settleLocked(
   const delivery = one<{ video_url: string }>("SELECT video_url FROM deliveries WHERE id = ?", deliveryId)!;
   tx(() => {
     for (const c of captures) {
-      run("UPDATE pledges SET status = 'captured' WHERE id = ?", c.pledge.id);
+      run("UPDATE pledges SET status = 'captured' WHERE id = ? AND status = 'held'", c.pledge.id);
       ledger({ requestId: req.id, userId: c.pledge.backer_id, kind: "capture", amountCents: c.pledge.amount_cents, ref: c.ref, memo: `Pledge #${c.pledge.id} captured` });
     }
     ledger({ requestId: req.id, userId: null, kind: "fee", amountCents: split.feeCents, ref: `fee_${req.id}`, memo: `Platform fee ${config.platformFeeBps / 100}%` });
@@ -277,6 +277,7 @@ export async function acceptDelivery(userId: number, requestId: number, rating: 
   const req = getRequest(requestId);
   if (req.requester_id !== userId) fail("Only the requester can accept the delivery.");
   if (req.status !== "delivered") fail("There is no delivery waiting for review.");
+  if (isPastDeadline(req.deadline, now)) fail("The deadline has passed; backers are being refunded.");
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) fail("Rate the redo from 1 to 5 stars.");
   return settle(req, latestDelivery(requestId).id, rating, review.trim(), now);
 }
@@ -295,7 +296,19 @@ export function openDispute(userId: number, requestId: number, reason: string) {
   });
 }
 
-async function refundAll(requestId: number, memo: string) {
+async function withRequestLock<T>(req: RequestRow, from: RequestStatus[], busy: string, fn: () => Promise<T>) {
+  const marks = from.map(() => "?").join(", ");
+  const lock = run(`UPDATE requests SET status = 'settling' WHERE id = ? AND status IN (${marks})`, req.id, ...from);
+  if (lock.changes !== 1) fail(busy);
+  try {
+    return await fn();
+  } catch (err) {
+    run("UPDATE requests SET status = ? WHERE id = ? AND status = 'settling'", req.status, req.id);
+    throw err;
+  }
+}
+
+async function refundHeld(requestId: number, memo: string) {
   const held = all<{ id: number; backer_id: number; amount_cents: number; provider_ref: string }>(
     "SELECT id, backer_id, amount_cents, provider_ref FROM pledges WHERE request_id = ? AND status = 'held'",
     requestId,
@@ -303,11 +316,13 @@ async function refundAll(requestId: number, memo: string) {
   const refunds: { pledge: (typeof held)[number]; ref: string }[] = [];
   for (const p of held) refunds.push({ pledge: p, ...(await payments().refund(p.provider_ref, p.amount_cents)) });
   return () => {
+    let total = 0;
     for (const r of refunds) {
-      run("UPDATE pledges SET status = 'refunded' WHERE id = ?", r.pledge.id);
+      if (run("UPDATE pledges SET status = 'refunded' WHERE id = ? AND status = 'held'", r.pledge.id).changes !== 1) continue;
       ledger({ requestId, userId: r.pledge.backer_id, kind: "refund", amountCents: r.pledge.amount_cents, ref: r.ref, memo });
+      total += r.pledge.amount_cents;
     }
-    return refunds.reduce((s, r) => s + r.pledge.amount_cents, 0);
+    return total;
   };
 }
 
@@ -316,31 +331,45 @@ export async function resolveDispute(adminId: number, disputeId: number, outcome
   const dispute = one<{ id: number; request_id: number; delivery_id: number; status: string }>("SELECT * FROM disputes WHERE id = ?", disputeId) ?? fail("Dispute not found.");
   if (dispute.status !== "open") fail("Dispute already resolved.");
   const req = getRequest(dispute.request_id);
+  if (req.status !== "disputed") fail("This request is no longer in dispute.");
   if (outcome === "release") {
     await settle(req, dispute.delivery_id, null, "", now);
   } else {
-    const commit = await refundAll(req.id, "Refunded after dispute");
-    tx(() => {
-      commit();
-      run("UPDATE deliveries SET status = 'rejected', decided_at = ? WHERE id = ?", nowIso(now), dispute.delivery_id);
-      run("UPDATE requests SET status = 'refunded' WHERE id = ?", req.id);
+    await withRequestLock(req, ["disputed"], "This dispute is already being resolved.", async () => {
+      const commit = await refundHeld(req.id, "Refunded after dispute");
+      tx(() => {
+        commit();
+        run("UPDATE deliveries SET status = 'rejected', decided_at = ? WHERE id = ?", nowIso(now), dispute.delivery_id);
+        run("UPDATE requests SET status = 'refunded' WHERE id = ?", req.id);
+      });
     });
   }
   run("UPDATE disputes SET status = ?, resolution = ?, resolved_at = ? WHERE id = ?", `resolved_${outcome}`, note || null, nowIso(now), disputeId);
 }
 
+const EXPIRABLE: RequestStatus[] = ["funding", "in_production", "delivered"];
+
 export async function sweepExpired(now = new Date()) {
-  const due = all<RequestRow>("SELECT * FROM requests WHERE status IN ('funding', 'in_production')").filter((r) => isPastDeadline(r.deadline, now));
+  const due = all<RequestRow>("SELECT * FROM requests WHERE status IN ('funding', 'in_production', 'delivered')").filter((r) => isPastDeadline(r.deadline, now));
   let refunded = 0;
+  let count = 0;
   for (const req of due) {
-    const commit = await refundAll(req.id, "Refunded: no accepted delivery by deadline");
-    tx(() => {
-      refunded += commit();
-      run("UPDATE bids SET status = 'lost' WHERE request_id = ? AND status IN ('active', 'won')", req.id);
-      run("UPDATE requests SET status = 'refunded' WHERE id = ?", req.id);
-    });
+    try {
+      await withRequestLock(req, EXPIRABLE, "busy", async () => {
+        const commit = await refundHeld(req.id, "Refunded: no accepted delivery by deadline");
+        tx(() => {
+          refunded += commit();
+          run("UPDATE bids SET status = 'lost' WHERE request_id = ? AND status IN ('active', 'won')", req.id);
+          run("UPDATE deliveries SET status = 'rejected', decided_at = ? WHERE request_id = ? AND status = 'submitted'", nowIso(now), req.id);
+          run("UPDATE requests SET status = 'refunded' WHERE id = ?", req.id);
+        });
+      });
+      count += 1;
+    } catch (err) {
+      if (!(err instanceof MarketError)) throw err;
+    }
   }
-  return { requests: due.length, refundedCents: refunded };
+  return { requests: count, refundedCents: refunded };
 }
 
 export function reportRequest(reporterId: number | null, requestId: number, reason: string, details: string, contact: string) {
@@ -353,16 +382,29 @@ export function reportRequest(reporterId: number | null, requestId: number, reas
   ).id;
 }
 
-export async function takeDown(adminId: number, requestId: number, reason: string) {
+export async function takeDown(adminId: number, requestId: number, reason: string, now = new Date()) {
   if (!getUser(adminId).is_admin) fail("Admins only.");
   const req = getRequest(requestId);
-  if (req.status === "completed") fail("Completed requests are already paid out; unpublish the delivery link instead.");
-  const commit = await refundAll(requestId, "Refunded: request taken down");
-  tx(() => {
-    commit();
-    run("UPDATE bids SET status = 'lost' WHERE request_id = ? AND status IN ('active', 'won')", requestId);
-    run("UPDATE requests SET status = 'taken_down', takedown_reason = ? WHERE id = ?", reason || "Policy violation", requestId);
+  if (req.status === "taken_down") fail("Already taken down.");
+  const why = reason || "Policy violation";
+  const hide = () => {
+    run("UPDATE bids SET status = 'lost' WHERE request_id = ? AND status = 'active'", requestId);
+    run("UPDATE disputes SET status = 'resolved_takedown', resolved_at = ? WHERE request_id = ? AND status = 'open'", nowIso(now), requestId);
+    run("DELETE FROM portfolio WHERE request_id = ?", requestId);
+    run("UPDATE requests SET status = 'taken_down', takedown_reason = ? WHERE id = ?", why, requestId);
     run("UPDATE reports SET status = 'actioned' WHERE request_id = ? AND status = 'open'", requestId);
+  };
+  if (req.status === "completed" || req.status === "refunded") {
+    tx(hide);
+    return;
+  }
+  await withRequestLock(req, ["funding", "in_production", "delivered", "disputed"], "This request is settling; try again in a moment.", async () => {
+    const commit = await refundHeld(requestId, "Refunded: request taken down");
+    tx(() => {
+      commit();
+      run("UPDATE deliveries SET status = 'rejected', decided_at = ? WHERE request_id = ? AND status IN ('submitted', 'disputed')", nowIso(now), requestId);
+      hide();
+    });
   });
 }
 

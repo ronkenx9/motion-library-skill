@@ -49,6 +49,8 @@ describe("requests", () => {
     expect(() => createRequest(requester, requestInput({ sourceUrl: "file:///clip.mp4" }), NOW)).toThrow(/link/);
     expect(() => createRequest(requester, requestInput({ goalCents: 100 }), NOW)).toThrow(/goal/i);
     expect(() => createRequest(requester, requestInput({ deadline: "2026-12-17" }), NOW)).toThrow(/deadline/i);
+    expect(() => createRequest(requester, requestInput({ deadline: "2027-99-99" }), NOW)).toThrow(/deadline/i);
+    expect(() => createRequest(requester, requestInput({ deadline: "2027-02-30" }), NOW)).toThrow(/deadline/i);
   });
 });
 
@@ -76,12 +78,30 @@ describe("pledges and escrow", () => {
     expect(ledgerSum(id, "payout")).toBe(0);
   });
 
-  it("does not refund a request whose deadline is still ahead or that was delivered", async () => {
-    const { id, bid } = await fundedWithBid();
-    selectWinner(requester, id, bid);
-    submitDelivery(creator, id, "https://example.com/redo", "", NOW);
-    expect((await sweepExpired(new Date("2027-02-01T00:00:00Z"))).requests).toBe(0);
-    expect(status(id)).toBe("delivered");
+  it("refunds an unaccepted delivery at the deadline but leaves disputes for an admin", async () => {
+    const a = await fundedWithBid();
+    selectWinner(requester, a.id, a.bid);
+    submitDelivery(creator, a.id, "https://example.com/redo", "", NOW);
+    expect((await sweepExpired(NOW)).requests).toBe(0);
+    const b = await fundedWithBid();
+    selectWinner(requester, b.id, b.bid);
+    submitDelivery(creator, b.id, "https://example.com/redo", "", NOW);
+    openDispute(requester, b.id, "Clip is far shorter than the brief");
+    const late = new Date("2027-02-01T00:00:00Z");
+    await expect(acceptDelivery(requester, a.id, 5, "", late)).rejects.toThrow(/deadline/);
+    expect((await sweepExpired(late)).requests).toBe(1);
+    expect(status(a.id)).toBe("refunded");
+    expect(ledgerSum(a.id, "refund")).toBe(55000);
+    expect(status(b.id)).toBe("disputed");
+  });
+
+  it("refunds each pledge once when sweeps overlap", async () => {
+    const { id } = await fundedWithBid();
+    const late = new Date("2027-02-01T00:00:00Z");
+    const [x, y] = await Promise.all([sweepExpired(late), sweepExpired(late)]);
+    expect(x.requests + y.requests).toBe(1);
+    expect(ledgerSum(id, "refund")).toBe(55000);
+    expect(provider.calls.filter((c) => c.op === "refund")).toHaveLength(2);
   });
 });
 
@@ -177,5 +197,29 @@ describe("delivery and payout", () => {
     expect(status(id)).toBe("taken_down");
     expect(ledgerSum(id, "refund")).toBe(55000);
     await expect(pledge(backerA, id, 1000, NOW)).rejects.toThrow(/no longer/);
+  });
+
+  it("closes an open dispute on takedown so it cannot republish the request", async () => {
+    const { id, bid } = await fundedWithBid();
+    selectWinner(requester, id, bid);
+    submitDelivery(creator, id, "https://example.com/redo", "", NOW);
+    const d = openDispute(requester, id, "Delivered clip is the wrong scene entirely");
+    await takeDown(admin, id, "DMCA notice");
+    expect(status(id)).toBe("taken_down");
+    expect(ledgerSum(id, "refund")).toBe(55000);
+    await expect(resolveDispute(admin, d, "refund")).rejects.toThrow(/resolved/);
+    expect(status(id)).toBe("taken_down");
+  });
+
+  it("takes down a completed request without clawing back the payout", async () => {
+    const { id, bid } = await fundedWithBid();
+    selectWinner(requester, id, bid);
+    submitDelivery(creator, id, "https://example.com/redo", "", NOW);
+    await acceptDelivery(requester, id, 5, "", NOW);
+    await takeDown(admin, id, "DMCA notice");
+    expect(status(id)).toBe("taken_down");
+    expect(ledgerSum(id, "refund")).toBe(0);
+    expect(ledgerSum(id, "payout")).toBe(49500);
+    expect(one<{ c: number }>("SELECT COUNT(*) AS c FROM portfolio WHERE request_id = ?", id)!.c).toBe(0);
   });
 });

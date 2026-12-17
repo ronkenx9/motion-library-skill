@@ -60,7 +60,7 @@ export function recentlyCompleted(limit = 3) {
     `SELECT r.id AS request_id, r.headline, r.anime_title, r.hue, r.source_url AS before_url, d.video_url AS after_url,
        u.handle AS creator_handle, u.name AS creator_name, u.hue AS creator_hue, d.rating, d.review
      FROM deliveries d JOIN requests r ON r.id = d.request_id JOIN users u ON u.id = d.creator_id
-     WHERE d.status = 'accepted' ORDER BY d.decided_at DESC LIMIT ?`,
+     WHERE d.status = 'accepted' AND r.status = 'completed' ORDER BY d.decided_at DESC LIMIT ?`,
     limit,
   );
 }
@@ -196,7 +196,7 @@ export function getPortfolio(creatorId: number) {
 export function getCreatorBids(creatorId: number) {
   return all<{ id: number; request_id: number; headline: string; anime_title: string; price_cents: number; status: string; request_status: RequestStatus }>(
     `SELECT b.id, b.request_id, r.headline, r.anime_title, b.price_cents, b.status, r.status AS request_status
-     FROM bids b JOIN requests r ON r.id = b.request_id WHERE b.creator_id = ? ORDER BY b.created_at DESC`,
+     FROM bids b JOIN requests r ON r.id = b.request_id WHERE b.creator_id = ? AND r.status != 'taken_down' ORDER BY b.created_at DESC`,
     creatorId,
   );
 }
@@ -205,7 +205,7 @@ export function getReviews(creatorId: number) {
   return all<{ rating: number; review: string; headline: string; request_id: number; reviewer: string }>(
     `SELECT d.rating, d.review, r.headline, r.id AS request_id, u.handle AS reviewer
      FROM deliveries d JOIN requests r ON r.id = d.request_id JOIN users u ON u.id = r.requester_id
-     WHERE d.creator_id = ? AND d.status = 'accepted' AND d.rating IS NOT NULL ORDER BY d.decided_at DESC`,
+     WHERE d.creator_id = ? AND d.status = 'accepted' AND d.rating IS NOT NULL AND r.status = 'completed' ORDER BY d.decided_at DESC`,
     creatorId,
   );
 }

@@ -39,7 +39,7 @@ export default async function Admin() {
                     <form action={takeDownAction}>
                       <input type="hidden" name="requestId" value={r.request_id} />
                       <input type="hidden" name="reason" value={r.reason === "copyright" ? "Copyright notice from rights holder" : `Reported: ${r.reason}`} />
-                      <button className="btn btn-primary !py-1.5 text-xs">Take down + refund</button>
+                      <button className="btn btn-primary !py-1.5 text-xs">{r.request_status === "completed" || r.request_status === "refunded" ? "Take down (already settled)" : "Take down + refund"}</button>
                     </form>
                     <form action={dismissReportAction}>
                       <input type="hidden" name="reportId" value={r.id} />
