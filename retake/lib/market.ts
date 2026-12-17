@@ -222,7 +222,7 @@ export function submitDelivery(userId: number, requestId: number, videoUrl: stri
 }
 
 function latestDelivery(requestId: number) {
-  return one<{ id: number; creator_id: number; video_url: string; status: string }>(
+  return one<{ id: number; creator_id: number; video_url: string; status: string; created_at: string }>(
     "SELECT * FROM deliveries WHERE request_id = ? ORDER BY id DESC LIMIT 1",
     requestId,
   ) ?? fail("Nothing has been delivered yet.");
@@ -282,13 +282,14 @@ export async function acceptDelivery(userId: number, requestId: number, rating: 
   return settle(req, latestDelivery(requestId).id, rating, review.trim(), now);
 }
 
-export function openDispute(userId: number, requestId: number, reason: string) {
+export function openDispute(userId: number, requestId: number, reason: string, now = new Date()) {
   const req = getRequest(requestId);
   if (req.requester_id !== userId) fail("Only the requester can dispute the delivery.");
   if (req.status !== "delivered") fail("There is no delivery to dispute.");
   const text = (reason ?? "").trim();
   if (text.length < 10) fail("Explain what is wrong with the delivery.");
   const delivery = latestDelivery(requestId);
+  if (autoAcceptAt(delivery.created_at).getTime() <= now.getTime()) fail("The review window has closed; this delivery auto-accepts.");
   return tx(() => {
     run("UPDATE deliveries SET status = 'disputed' WHERE id = ?", delivery.id);
     run("UPDATE requests SET status = 'disputed' WHERE id = ?", requestId);

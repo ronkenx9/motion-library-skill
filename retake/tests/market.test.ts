@@ -115,6 +115,14 @@ describe("pledges and escrow", () => {
     expect(ledgerSum(b.id, "payout")).toBe(49500);
   });
 
+  it("closes the dispute window when auto-accept is due", async () => {
+    const { id, bid } = await fundedWithBid();
+    selectWinner(requester, id, bid);
+    submitDelivery(creator, id, "https://example.com/redo", "", NOW);
+    expect(() => openDispute(requester, id, "Clip is far shorter than the brief", new Date("2026-12-20T12:00:00Z"))).toThrow(/window/);
+    expect(status(id)).toBe("delivered");
+  });
+
   it("refuses a delivery after the deadline so the refund stands", async () => {
     const { id, bid } = await fundedWithBid();
     selectWinner(requester, id, bid);
