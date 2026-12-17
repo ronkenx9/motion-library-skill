@@ -11,6 +11,7 @@ export const config = {
   platformFeeBps: num(process.env.PLATFORM_FEE_BPS, 1000),
   minPledgeCents: num(process.env.MIN_PLEDGE_CENTS, 100),
   minGoalCents: num(process.env.MIN_GOAL_CENTS, 2500),
+  autoAcceptDays: num(process.env.AUTO_ACCEPT_DAYS, 3),
   paymentProvider: process.env.PAYMENT_PROVIDER ?? "mock",
   dbPath: process.env.DB_PATH ?? "data/retake.db",
   scoring: {

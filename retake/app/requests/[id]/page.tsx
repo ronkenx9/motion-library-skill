@@ -6,7 +6,7 @@ import { Avatar, Money, Notice, ProgressBar, StatusPill, Stars, daysLeft } from 
 import { acceptAction, bidAction, deliverAction, disputeAction, pledgeAction, selectWinnerAction, voteAction } from "@/lib/actions";
 import { currentUser } from "@/lib/auth";
 import { config } from "@/lib/config";
-import { sweepExpired } from "@/lib/market";
+import { autoAcceptAt, sweepExpired } from "@/lib/market";
 import { formatMoney, splitPayout } from "@/lib/money";
 import { getDelivery, getLedger, getOpenDispute, getPledges, getRankedBids, getReferences, getRequestDetail } from "@/lib/queries";
 
@@ -35,6 +35,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
   const pct = Math.round((r.pledged_cents / r.goal_cents) * 100);
   const preview = splitPayout(r.held_cents, config.platformFeeBps);
   const open = r.status === "funding" || r.status === "in_production";
+  const autoAccept = delivery && r.status === "delivered" ? autoAcceptAt(delivery.created_at).toISOString().slice(0, 16).replace("T", " ") + " UTC" : null;
 
   if (r.status === "taken_down") {
     return (
@@ -255,6 +256,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
                 Accepting releases <Money cents={preview.creatorCents} className="text-paper" /> to @{winner?.creator_handle} (escrow <Money cents={preview.grossCents} /> minus{" "}
                 {config.platformFeeBps / 100}% fee <Money cents={preview.feeCents} />).
               </p>
+              <p className="mt-2 text-xs text-gold">Auto-accepts and pays out on {autoAccept} unless you accept or dispute first.</p>
               {delivery?.notes && <p className="mt-3 rounded-lg bg-white/5 p-3 text-sm">“{delivery.notes}”</p>}
               <ActionForm action={acceptAction} hidden={{ requestId: r.id }} submit="Accept & release funds" buttonClass="btn btn-primary w-full" className="mt-4">
                 <div>
@@ -294,7 +296,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
           {r.status === "in_production" && winner && !isWinner && (
             <Notice>@{winner.creator_handle} is on it · {winner.turnaround_days}-day turnaround quoted. Pledges still welcome; they all go to the retake.</Notice>
           )}
-          {r.status === "delivered" && !isRequester && <Notice>Delivered by @{winner?.creator_handle}. Waiting for @{r.requester_handle} to accept.</Notice>}
+          {r.status === "delivered" && !isRequester && <Notice>Delivered by @{winner?.creator_handle}. Waiting for @{r.requester_handle} to accept; auto-accepts on {autoAccept}.</Notice>}
           {r.status === "disputed" && dispute && (
             <Notice tone="error">Disputed: “{dispute.reason}” Funds stay in escrow until Trust & Safety resolves it.</Notice>
           )}
@@ -306,7 +308,7 @@ export default async function RequestPage({ params, searchParams }: { params: Pr
               <p className="mt-2 text-xs text-mute">Paid out to @{winner?.creator_handle} on {delivery.decided_at?.slice(0, 10)}.</p>
             </div>
           )}
-          {r.status === "refunded" && <Notice>No accepted delivery by the deadline. Every backer was refunded.</Notice>}
+          {r.status === "refunded" && <Notice>Refunded: nothing was delivered by the deadline, or a dispute was resolved for the backers. Every pledge was returned.</Notice>}
 
           <div className="panel p-5">
             <div className="kicker mb-3 flex items-center justify-between">

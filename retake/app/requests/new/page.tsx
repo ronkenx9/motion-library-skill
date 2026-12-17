@@ -70,7 +70,7 @@ export default async function NewRequest() {
             <label className="block">
               <span className="label">Deadline</span>
               <input name="deadline" type="date" min={minDeadline} defaultValue={suggested} className="field font-mono" required />
-              <span className="mt-1 block text-xs text-mute">No accepted retake by then → every backer is refunded.</span>
+              <span className="mt-1 block text-xs text-mute">Nothing delivered by then → every backer is refunded.</span>
             </label>
           </fieldset>
         </ActionForm>
@@ -81,7 +81,7 @@ export default async function NewRequest() {
           <ul className="list-disc space-y-2 pl-4 text-mute">
             <li>Links only. Don&apos;t upload or rehost episodes.</li>
             <li>Retakes are fan works; rights holders can request takedown at any time and backers are refunded.</li>
-            <li>Escrow is released when you accept the delivery, minus a {config.platformFeeBps / 100}% platform fee.</li>
+            <li>Escrow is released when you accept the delivery, minus a {config.platformFeeBps / 100}% platform fee. If you neither accept nor dispute within {config.autoAcceptDays} days, it auto-accepts.</li>
             <li>Creators work with {config.modelLabel} ({config.modelStage}) and their own tools.</li>
           </ul>
         </div>

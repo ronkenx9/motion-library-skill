@@ -127,9 +127,9 @@ export default async function Home() {
           <div className="grid gap-6 md:grid-cols-4">
             {[
               ["01", "Request", "Link the clip and timestamp, say what's wrong and what the retake should be. Links only, never re-uploads."],
-              ["02", "Back it", "Anyone can pledge. Money is held in escrow and refunded automatically if nobody delivers by the deadline."],
+              ["02", "Back it", "Anyone can pledge. Money is held in escrow and refunded automatically if nothing is delivered by the deadline."],
               ["03", "Creators bid", `Pros pitch price, turnaround and a style test frame. Bids are ranked by rating, track record and price fit; backers upvote.`],
-              ["04", "Retake lands", `The appointed creator delivers. When the requester accepts, escrow releases to the creator minus a ${fee}% platform fee.`],
+              ["04", "Retake lands", `The appointed creator delivers. When the requester accepts, escrow releases to the creator minus a ${fee}% platform fee. No answer within ${config.autoAcceptDays} days counts as accepted.`],
             ].map(([n, t, d]) => (
               <div key={n}>
                 <div className="font-display text-4xl text-sakura">{n}</div>

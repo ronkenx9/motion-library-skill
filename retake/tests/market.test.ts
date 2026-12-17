@@ -71,28 +71,54 @@ describe("pledges and escrow", () => {
   it("refunds every held pledge when the deadline passes without delivery", async () => {
     const { id } = await fundedWithBid();
     const res = await sweepExpired(new Date("2027-02-01T00:00:00Z"));
-    expect(res).toEqual({ requests: 1, refundedCents: 55000 });
+    expect(res).toEqual({ requests: 1, refundedCents: 55000, autoAccepted: 0 });
     expect(status(id)).toBe("refunded");
     expect(heldTotal(id)).toBe(0);
     expect(ledgerSum(id, "refund")).toBe(55000);
     expect(ledgerSum(id, "payout")).toBe(0);
   });
 
-  it("refunds an unaccepted delivery at the deadline but leaves disputes for an admin", async () => {
+  it("auto-accepts a delivery the requester ignores, and never refunds a delivered request", async () => {
+    const a = await fundedWithBid();
+    selectWinner(requester, a.id, a.bid);
+    const deliveredAt = new Date("2027-01-29T12:00:00Z");
+    submitDelivery(creator, a.id, "https://example.com/redo", "", deliveredAt);
+    const pastDeadline = new Date("2027-02-01T00:00:00Z");
+    expect(await sweepExpired(pastDeadline)).toEqual({ requests: 0, refundedCents: 0, autoAccepted: 0 });
+    expect(status(a.id)).toBe("delivered");
+    const res = await sweepExpired(new Date("2027-02-01T12:00:00Z"));
+    expect(res.autoAccepted).toBe(1);
+    expect(status(a.id)).toBe("completed");
+    expect(ledgerSum(a.id, "refund")).toBe(0);
+    expect(ledgerSum(a.id, "fee")).toBe(5500);
+    expect(ledgerSum(a.id, "payout")).toBe(49500);
+    const d = one<{ status: string; rating: number | null }>("SELECT status, rating FROM deliveries WHERE request_id = ?", a.id)!;
+    expect(d).toEqual({ status: "accepted", rating: null });
+    expect(one<{ completed_jobs: number; rating_count: number }>("SELECT completed_jobs, rating_count FROM users WHERE id = ?", creator)).toEqual({ completed_jobs: 11, rating_count: 10 });
+    expect((await sweepExpired(new Date("2027-03-01T00:00:00Z"))).autoAccepted).toBe(0);
+    expect(ledgerSum(a.id, "payout")).toBe(49500);
+  });
+
+  it("does not auto-accept a disputed delivery or one the requester already accepted", async () => {
     const a = await fundedWithBid();
     selectWinner(requester, a.id, a.bid);
     submitDelivery(creator, a.id, "https://example.com/redo", "", NOW);
-    expect((await sweepExpired(NOW)).requests).toBe(0);
+    openDispute(requester, a.id, "Clip is far shorter than the brief");
     const b = await fundedWithBid();
     selectWinner(requester, b.id, b.bid);
     submitDelivery(creator, b.id, "https://example.com/redo", "", NOW);
-    openDispute(requester, b.id, "Clip is far shorter than the brief");
-    const late = new Date("2027-02-01T00:00:00Z");
-    await expect(acceptDelivery(requester, a.id, 5, "", late)).rejects.toThrow(/deadline/);
-    expect((await sweepExpired(late)).requests).toBe(1);
-    expect(status(a.id)).toBe("refunded");
-    expect(ledgerSum(a.id, "refund")).toBe(55000);
-    expect(status(b.id)).toBe("disputed");
+    await acceptDelivery(requester, b.id, 4, "", NOW);
+    const later = new Date("2027-03-01T00:00:00Z");
+    expect(await sweepExpired(later)).toEqual({ requests: 0, refundedCents: 0, autoAccepted: 0 });
+    expect(status(a.id)).toBe("disputed");
+    expect(ledgerSum(a.id, "payout")).toBe(0);
+    expect(ledgerSum(b.id, "payout")).toBe(49500);
+  });
+
+  it("refuses a delivery after the deadline so the refund stands", async () => {
+    const { id, bid } = await fundedWithBid();
+    selectWinner(requester, id, bid);
+    expect(() => submitDelivery(creator, id, "https://example.com/redo", "", new Date("2027-02-01T00:00:00Z"))).toThrow(/deadline/);
   });
 
   it("refunds each pledge once when sweeps overlap", async () => {

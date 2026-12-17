@@ -228,9 +228,9 @@ function latestDelivery(requestId: number) {
   ) ?? fail("Nothing has been delivered yet.");
 }
 
-async function settle(req: RequestRow, deliveryId: number, rating: number | null, review: string, now: Date) {
+async function settle(req: RequestRow, deliveryId: number, rating: number | null, review: string, now: Date, memo = "Released to creator") {
   const bid = winningBid(req);
-  return withRequestLock(req, ["delivered", "disputed"], "This delivery is already being settled.", () => settleLocked(req, bid, deliveryId, rating, review, now));
+  return withRequestLock(req, ["delivered", "disputed"], "This delivery is already being settled.", () => settleLocked(req, bid, deliveryId, rating, review, now, memo));
 }
 
 async function settleLocked(
@@ -240,6 +240,7 @@ async function settleLocked(
   rating: number | null,
   review: string,
   now: Date,
+  memo: string,
 ) {
   const held = all<{ id: number; backer_id: number; amount_cents: number; provider_ref: string }>(
     "SELECT id, backer_id, amount_cents, provider_ref FROM pledges WHERE request_id = ? AND status = 'held'",
@@ -258,7 +259,7 @@ async function settleLocked(
       ledger({ requestId: req.id, userId: c.pledge.backer_id, kind: "capture", amountCents: c.pledge.amount_cents, ref: c.ref, memo: `Pledge #${c.pledge.id} captured` });
     }
     ledger({ requestId: req.id, userId: null, kind: "fee", amountCents: split.feeCents, ref: `fee_${req.id}`, memo: `Platform fee ${config.platformFeeBps / 100}%` });
-    if (payout) ledger({ requestId: req.id, userId: bid.creator_id, kind: "payout", amountCents: split.creatorCents, ref: payout.ref, memo: "Released to creator" });
+    if (payout) ledger({ requestId: req.id, userId: bid.creator_id, kind: "payout", amountCents: split.creatorCents, ref: payout.ref, memo });
     run("UPDATE deliveries SET status = 'accepted', rating = ?, review = ?, decided_at = ? WHERE id = ?", rating, review || null, nowIso(now), deliveryId);
     run(
       "UPDATE users SET completed_jobs = completed_jobs + 1, rating_sum = rating_sum + ?, rating_count = rating_count + ? WHERE id = ?",
@@ -277,7 +278,6 @@ export async function acceptDelivery(userId: number, requestId: number, rating: 
   const req = getRequest(requestId);
   if (req.requester_id !== userId) fail("Only the requester can accept the delivery.");
   if (req.status !== "delivered") fail("There is no delivery waiting for review.");
-  if (isPastDeadline(req.deadline, now)) fail("The deadline has passed; backers are being refunded.");
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) fail("Rate the redo from 1 to 5 stars.");
   return settle(req, latestDelivery(requestId).id, rating, review.trim(), now);
 }
@@ -347,20 +347,38 @@ export async function resolveDispute(adminId: number, disputeId: number, outcome
   run("UPDATE disputes SET status = ?, resolution = ?, resolved_at = ? WHERE id = ?", `resolved_${outcome}`, note || null, nowIso(now), disputeId);
 }
 
-const EXPIRABLE: RequestStatus[] = ["funding", "in_production", "delivered"];
+export function autoAcceptAt(deliveredAt: string) {
+  return new Date(new Date(deliveredAt).getTime() + config.autoAcceptDays * 86400000);
+}
+
+const EXPIRABLE: RequestStatus[] = ["funding", "in_production"];
 
 export async function sweepExpired(now = new Date()) {
-  const due = all<RequestRow>("SELECT * FROM requests WHERE status IN ('funding', 'in_production', 'delivered')").filter((r) => isPastDeadline(r.deadline, now));
+  let autoAccepted = 0;
+  const delivered = all<RequestRow & { delivery_id: number; delivered_at: string }>(
+    `SELECT r.*, d.id AS delivery_id, d.created_at AS delivered_at FROM requests r
+     JOIN deliveries d ON d.id = (SELECT MAX(id) FROM deliveries WHERE request_id = r.id)
+     WHERE r.status = 'delivered' AND d.status = 'submitted'`,
+  ).filter((r) => autoAcceptAt(r.delivered_at).getTime() <= now.getTime());
+  for (const req of delivered) {
+    try {
+      await settle(req, req.delivery_id, null, "", now, `Released to creator (auto-accepted after ${config.autoAcceptDays} days)`);
+      autoAccepted += 1;
+    } catch (err) {
+      if (!(err instanceof MarketError)) throw err;
+    }
+  }
+
+  const due = all<RequestRow>("SELECT * FROM requests WHERE status IN ('funding', 'in_production')").filter((r) => isPastDeadline(r.deadline, now));
   let refunded = 0;
   let count = 0;
   for (const req of due) {
     try {
       await withRequestLock(req, EXPIRABLE, "busy", async () => {
-        const commit = await refundHeld(req.id, "Refunded: no accepted delivery by deadline");
+        const commit = await refundHeld(req.id, "Refunded: nothing delivered by deadline");
         tx(() => {
           refunded += commit();
           run("UPDATE bids SET status = 'lost' WHERE request_id = ? AND status IN ('active', 'won')", req.id);
-          run("UPDATE deliveries SET status = 'rejected', decided_at = ? WHERE request_id = ? AND status = 'submitted'", nowIso(now), req.id);
           run("UPDATE requests SET status = 'refunded' WHERE id = ?", req.id);
         });
       });
@@ -369,7 +387,7 @@ export async function sweepExpired(now = new Date()) {
       if (!(err instanceof MarketError)) throw err;
     }
   }
-  return { requests: count, refundedCents: refunded };
+  return { requests: count, refundedCents: refunded, autoAccepted };
 }
 
 export function reportRequest(reporterId: number | null, requestId: number, reason: string, details: string, contact: string) {
