@@ -103,7 +103,7 @@ describe("pledges and escrow", () => {
     const a = await fundedWithBid();
     selectWinner(requester, a.id, a.bid);
     submitDelivery(creator, a.id, "https://example.com/redo", "", NOW);
-    openDispute(requester, a.id, "Clip is far shorter than the brief");
+    openDispute(requester, a.id, "Clip is far shorter than the brief", NOW);
     const b = await fundedWithBid();
     selectWinner(requester, b.id, b.bid);
     submitDelivery(creator, b.id, "https://example.com/redo", "", NOW);
@@ -207,7 +207,7 @@ describe("delivery and payout", () => {
     const a = await fundedWithBid();
     selectWinner(requester, a.id, a.bid);
     submitDelivery(creator, a.id, "https://example.com/redo", "", NOW);
-    const dispute = openDispute(requester, a.id, "Character faces are off-model in every shot");
+    const dispute = openDispute(requester, a.id, "Character faces are off-model in every shot", NOW);
     expect(status(a.id)).toBe("disputed");
     expect(heldTotal(a.id)).toBe(55000);
     await expect(resolveDispute(requester, dispute, "refund")).rejects.toThrow(/Admins/);
@@ -219,7 +219,7 @@ describe("delivery and payout", () => {
     const b = await fundedWithBid();
     selectWinner(requester, b.id, b.bid);
     submitDelivery(creator, b.id, "https://example.com/redo", "", NOW);
-    const d2 = openDispute(requester, b.id, "Requester is being unreasonable here");
+    const d2 = openDispute(requester, b.id, "Requester is being unreasonable here", NOW);
     await resolveDispute(admin, d2, "release");
     expect(status(b.id)).toBe("completed");
     expect(ledgerSum(b.id, "payout")).toBe(49500);
@@ -237,7 +237,7 @@ describe("delivery and payout", () => {
     const { id, bid } = await fundedWithBid();
     selectWinner(requester, id, bid);
     submitDelivery(creator, id, "https://example.com/redo", "", NOW);
-    const d = openDispute(requester, id, "Delivered clip is the wrong scene entirely");
+    const d = openDispute(requester, id, "Delivered clip is the wrong scene entirely", NOW);
     await takeDown(admin, id, "DMCA notice");
     expect(status(id)).toBe("taken_down");
     expect(ledgerSum(id, "refund")).toBe(55000);

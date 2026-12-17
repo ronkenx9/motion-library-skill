@@ -196,7 +196,7 @@ async function seed() {
   const bWin = bid(bad, "kurohane", 150, 4, "Short and sharp: three contacts, one held impact frame, done in four days.");
   selectWinner(ids.ada, bad, bWin);
   submitDelivery(ids.kurohane, bad, clip("petal-blade-final-redo"), "First pass.", ago(2));
-  openDispute(ids.ada, bad, "The delivered clip is 12 seconds long; the request covers 45 seconds.");
+  openDispute(ids.ada, bad, "The delivered clip is 12 seconds long; the request covers 45 seconds.", ago(2));
 
   run("INSERT INTO reports (request_id, contact, reason, details) VALUES (?, ?, ?, ?)", kaiju, "legal@example.com", "copyright", "Demo report: rights holder asks to review this request.");
 }
