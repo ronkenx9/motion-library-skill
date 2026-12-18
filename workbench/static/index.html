@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cut Index — Review desk</title>
+    <link rel="icon" type="image/svg+xml" href="/static/mark.svg" />
+    <link rel="stylesheet" href="/static/style.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="shell top">
+        <a href="/" class="brand"
+          ><img src="/static/mark.svg" alt="" />Cut Index</a
+        ><span class="top-rule"></span
+        ><span class="top-label">Creative intelligence</span>
+        <div class="nav-actions">
+          <button id="import" class="secondary">
+            <i data-icon="upload"></i>Import metrics</button
+          ><button id="add" class="accent">
+            <i data-icon="plus"></i>Add video
+          </button>
+        </div>
+      </div>
+    </header>
+    <main class="shell">
+      <section class="hero">
+        <div class="kicker">
+          <span class="signal"></span>WORKSPACE <span>/</span> OVERVIEW
+        </div>
+        <div class="heading-line">
+          <h1>Review desk<span>.</span></h1>
+          <span id="dataset" class="tag">LOCAL WORKSPACE</span>
+        </div>
+        <p>
+          Your ranked video library and frame-by-frame evidence, in one place.
+        </p>
+      </section>
+      <section id="stats" aria-label="Workspace totals"></section>
+      <div class="desk">
+        <section class="queue-panel" id="queue-panel">
+          <div class="section-kicker"><span>01</span> / LIBRARY</div>
+          <div class="section-head">
+            <h2>Review queue</h2>
+            <button
+              class="icon-btn"
+              id="filters"
+              aria-expanded="false"
+              aria-controls="filter-box"
+              aria-label="Filter videos"
+            >
+              <i data-icon="sliders"></i>
+            </button>
+          </div>
+          <div class="tabs" id="queue-tabs" aria-label="Queue views">
+            <button data-q="all" aria-pressed="true">All videos</button
+            ><button data-q="outliers">Outliers</button
+            ><button data-q="pending">To review</button>
+          </div>
+          <div id="filter-box" hidden>
+            <label
+              >Platform<select id="platform">
+                <option>All platforms</option>
+                <option>TikTok</option>
+                <option>Instagram</option>
+              </select></label
+            ><label
+              >Find video<input
+                id="search"
+                placeholder="Title or account"
+                type="search"
+            /></label>
+          </div>
+          <div class="list-head">
+            <span>RANK / VIDEO</span><span>LIFT ↓</span>
+          </div>
+          <div id="queue">Loading library…</div>
+        </section>
+        <section class="inspect" id="inspector" tabindex="-1">
+          <div class="section-kicker"><span>02</span> / INSPECTOR</div>
+          <div id="detail" aria-live="polite">Loading inspector…</div>
+        </section>
+      </div>
+    </main>
+    <footer class="shell">
+      <span>CUT INDEX</span><span>PRIVATE WORKSPACE</span>
+    </footer>
+    <dialog id="modal">
+      <div class="modal-header">
+        <span class="section-kicker">CUT INDEX / INTAKE</span
+        ><button class="icon-btn" id="close" aria-label="Close dialog">
+          <i data-icon="x"></i>
+        </button>
+      </div>
+      <div id="modal-body"></div>
+    </dialog>
+    <div id="notice" role="status" hidden></div>
+  </body>
+</html>
